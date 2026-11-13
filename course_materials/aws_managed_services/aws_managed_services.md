@@ -635,6 +635,7 @@ This makes packaging a reliability discipline: mistakes in packaging often surfa
        - Via S3 and point Lambda at the S3 object.
 
 This guarantees that when Lambda mounts your code, all required Python modules are available.
+Refer to https://docs.aws.amazon.com/lambda/latest/dg/python-package.html
 
 ---
 
@@ -650,6 +651,7 @@ For Java, you have two main approaches:
   - Have a primary, small jar (e.g., “S3 interact” ~5.4 KB).
   - Package it together with a `/lib` or similar directory containing dependency jars.
   - Zip the main jar + dependency directory and deploy the resulting `.zip`.
+  - Refer to https://docs.aws.amazon.com/lambda/latest/dg/java-package.html
 
 Again, the runtime must see all required classes on its classpath at invocation time.
 
@@ -672,7 +674,7 @@ Across Python, Java, and other runtimes, the unifying principle is:
 ---
 
 The video explains how Lambda *invocation type* (synchronous vs asynchronous) shapes business process flow, responsiveness, and error handling—not just technical behavior.
-
+Refer to https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html
 ---
 
 ### 1. Two Invocation Types: Synchronous vs Asynchronous
@@ -754,58 +756,36 @@ In short, invocation type is a core design decision for Lambda-based systems, di
 # Lambda Console Demo
 
 ---
+### Lambda Console demo, step by step
 
-The video is a hands-on walkthrough of creating and configuring a basic AWS Lambda function in the console (using Node.js), using it to teach core Lambda, IAM, and configuration concepts.
+1. **Choose how to create the function.** The console offers authoring from scratch, blueprints, or applications from the Serverless Application Repository. The demo chooses **Author from scratch**.
 
-**1. Choosing a Runtime and Creation Path**
+2. **Select a runtime and create the function.** Node.js is used because it supports inline editing in the console. Java projects commonly require packaging and uploading an artifact such as a JAR.
 
-- Node.js/JavaScript is used because it supports **inline editing** in the console, making iteration fast.
-- Contrast:
-  - **Java** typically needs pre-built **JAR** artifacts uploaded.
-  - **Node.js/Python** can be edited and tested directly in the UI, ideal for learning.
-- Three console entry points:
-  - **Author from scratch** (used in the demo).
-  - **Blueprints** (predefined templates).
-  - **Serverless Application Repository** (marketplace-like, partner/community apps).
-- The demo builds a minimal **echo function**: returns the same input it receives.
+3. **Create or select an execution role.** Lambda needs an IAM role to run and access other AWS services. The demo role includes CloudWatch logging permissions; it is later extended for S3 access. In production, grant only the specific permissions required rather than broad access such as `AmazonS3FullAccess`.
 
-**2. IAM Execution Role: Permissions to Run**
+4. **Write a simple echo function.** The function returns the input event, demonstrating how Lambda receives event data. The code view also shows the handler’s event, context, and callback model. In AWS Lambda, the handler is the entry point, while event and context are arguments passed to it.
+```javascript
+exports.handler = async (event, context) => {
+  console.log(event);
+  console.log(context.awsRequestId);
 
-- Lambda runs on AWS-managed infra but still needs **explicit IAM permissions**.
-- Without an execution role, the function **cannot run**.
-- The demo:
-  - Creates a reusable **“Lambda-multi role”** from a template that grants:
-    - Basic privileges like **CloudWatch Logs** access.
-  - Then extends this role in **IAM** with additional policies (e.g., `AmazonS3FullAccess`) so the function can:
-    - Use the AWS SDK to access S3.
-- Key idea: **execution role** = what the function is allowed to do in AWS.
+  return { statusCode: 200, body: "Done" };
+};
+```
+• Handler: The function Lambda calls when an invocation starts. For a file named index.js with an exported function named handler, the handler setting is typically index.handler (file.function).
+• event: The input data for this invocation. Its structure depends on the caller—for example, an API request, an S3 upload notification, or a test event.
+• context: Runtime information about the invocation and function, such as the request ID, function name, memory limit, and remaining execution time. It’s useful for logging and runtime decisions, but it is not the event’s input data.
 
-**3. Console Layout: Designer vs Code**
+In short: the handler processes the event, and context provides information about the running invocation.
 
-- **Designer view**:
-  - Shows **triggers** (event sources) and **target resources** the function interacts with.
-  - Visual overview of integrations (e.g., S3 trigger, DynamoDB, etc.).
-- **Code/config view**:
-  - Shows the handler code and its configuration.
-  - Explains the Node.js handler signature (`event`, `context`, `callback`) and how input/output flow works.
+5. **Explore the Designer view.** Use it to see the function’s triggers and connected AWS resources.
 
-**4. Configuration Essentials**
+6. **Configure environment variables.** Store configuration—such as bucket or DynamoDB table names—outside the code instead of hardcoding it. KMS encryption can protect sensitive values.
 
-- **Environment variables**:
-  - Avoid hardcoding values (e.g., bucket names, table names).
-  - Example use cases:
-    - S3-triggered PDF-to-text workflow.
-    - DynamoDB table configuration.
-  - Can be encrypted with **KMS** for sensitive values.
-- **Memory & CPU**:
-  - Memory size is configurable; **CPU scales with memory**.
-  - Tuning memory can improve performance, not just capacity.
-- **Timeouts**:
-  - Max: **5 minutes**; default: **3 seconds**.
-  - Too-low timeouts cause functions to fail mid-work.
-  - The video shows a **real timeout debugging example** to stress correct timeout configuration.
+7. **Set performance limits.** Configure memory and timeout based on the function’s workload. More memory also provides more CPU, so adjust and test for suitable performance.
 
-**5. Operational & Security Controls**
+8. **Review operational settings.** Consider VPC access for private-resource connectivity, X-Ray tracing, concurrency limits or throttling, and CloudTrail for auditing changes and activity.
 
 - **VPC integration**:
   - Option to run Lambda in a VPC for compliance / isolation and access to private resources.
@@ -819,6 +799,1053 @@ The video is a hands-on walkthrough of creating and configuring a basic AWS Lamb
   - Supports audit, compliance, and forensic analysis.
 
 Overall, the video uses a simple Node.js echo function to teach how to create a Lambda, assign and extend its IAM role, configure runtime and environment settings, and apply operational controls—foundational skills for building real serverless applications on AWS.
+
+
+## Configure a test event and test the lambda Function
+
+1. **Edit the Lambda code** to include the incoming event in its response instead of returning a fixed greeting.
+2. **Create a test event** in the console. Use valid JSON that represents the input you want to test, such as an S3 `PUT` event.
+3. **Name and save the test event**, following the console’s naming rules.
+4. **Run the test** and confirm the output includes the supplied event data.
+5. **Review the execution report** for request ID, duration, billed duration, and memory usage.
+6. **Adjust memory if needed**—the video tests 128 MB—and run the function again to compare usage.
+7. **Check CloudWatch logs** and add `console.log` statements to capture useful debugging information.
+8. **For production, configure an event trigger** and use the Lambda monitoring dashboard or X-Ray to observe invocations, latency, and traces.
+
+
+## Event driven integration between AWS S3 and AWS Lambda
+
+### S3 → Lambda integration with sample code
+
+1. **Create an S3 bucket** in the same Region as the Lambda function. Bucket names must be globally unique.
+
+2. **Add the S3 trigger**  
+   In the S3 bucket’s **Properties → Event notifications**, create a notification for object uploads (`PUT` / `ObjectCreated:Put`) and select your Lambda function. The console sets up the permission for S3 to invoke Lambda.
+
+   To avoid an invocation loop, don’t have the function write files back to the same bucket and prefix that triggers it—or configure a separate output prefix.
+
+3. **Log and inspect the event**  
+   This Node.js handler logs the event as readable JSON and extracts each uploaded object’s bucket and key:
+
+   ```javascript
+   exports.handler = async (event, context) => {
+     console.log("Request ID:", context.awsRequestId);
+     console.log("S3 event:", JSON.stringify(event, null, 2));
+
+     for (const record of event.Records ?? []) {
+       const bucket = record.s3.bucket.name;
+       // S3 event object keys are URL-encoded; "+" represents a space.
+       const key = decodeURIComponent(record.s3.object.key.replace(/\+/g, " "));
+
+       console.log(`Uploaded object: s3://${bucket}/${key}`);
+     }
+
+     return { processedRecords: event.Records?.length ?? 0 };
+   };
+   ```
+
+4. **Test with a sample event**  
+   In Lambda, create a test event using an S3 `Put` payload like this:
+
+   ```json
+   {
+     "Records": [
+       {
+         "eventSource": "aws:s3",
+         "eventName": "ObjectCreated:Put",
+         "awsRegion": "us-west-2",
+         "s3": {
+           "bucket": {
+             "name": "sourcebucket"
+           },
+           "object": {
+             "key": "HappyFace.jpg",
+             "size": 1024
+           }
+         }
+       }
+     ]
+   }
+   ```
+
+   Run the test and review the function output and logs.
+
+5. **Verify with a real upload**  
+   Upload a file to the configured bucket and check the Lambda **Monitor → CloudWatch Logs**. Real S3 event details can vary—for example, depending on bucket versioning—so inspect the actual event before relying on specific fields.
+
+
+## Biz process S3, Lambda, SES, JS Code walkthrough
+
+## S3 upload email notification: steps and code
+
+### 1. Prepare SES email identities
+
+In Amazon SES, verify the sender address (and, if your SES account is still in the **sandbox**, the recipient address too). Use the same SES Region in which your Lambda sends email—for example, `us-west-2`.
+
+### 2. Give the Lambda role permission to send email
+
+Attach a policy to the function’s execution role that permits `ses:SendEmail`. Prefer limiting it to your verified SES identity rather than granting full SES access. For example, replace the account and identity values below:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "ses:SendEmail",
+    "Resource": "arn:aws:ses:us-west-2:123456789012:identity/example.com"
+  }]
+}
+```
+
+The role also needs the usual CloudWatch Logs permissions so you can inspect execution logs.
+
+### 3. Configure Lambda environment variables
+
+Set these in the Lambda function’s **Configuration → Environment variables**:
+
+```text
+SES_FROM=verified-sender@example.com
+SES_TO=verified-recipient@example.com
+```
+
+### 4. Parse the S3 event and send an email
+
+This Node.js example uses AWS SDK for JavaScript v3. Include `@aws-sdk/client-ses` in the deployment package.
+
+```javascript
+const { SESClient, SendEmailCommand } = require("@aws-sdk/client-ses");
+
+const ses = new SESClient({ region: process.env.AWS_REGION || "us-west-2" });
+
+exports.handler = async (event) => {
+  console.log("S3 event:", JSON.stringify(event, null, 2));
+
+  const details = (event.Records ?? []).map((record) => {
+    const bucket = record.s3.bucket.name;
+    const key = decodeURIComponent(
+      record.s3.object.key.replace(/\+/g, " ")
+    );
+    const operation = record.eventName;
+
+    return `Operation: ${operation}\nBucket: ${bucket}\nObject: ${key}`;
+  });
+
+  if (details.length === 0) {
+    throw new Error("No S3 records found in the event");
+  }
+
+  const result = await ses.send(new SendEmailCommand({
+    Source: process.env.SES_FROM,
+    Destination: {
+      ToAddresses: [process.env.SES_TO]
+    },
+    Message: {
+      Subject: { Data: "S3 bucket event" },
+      Body: { Text: { Data: details.join("\n\n") } }
+    }
+  }));
+
+  console.log("SES message ID:", result.MessageId);
+  return { notified: true, messageId: result.MessageId };
+};
+```
+
+The handler reads `eventName`, `s3.bucket.name`, and `s3.object.key` from each record, formats them, and sends one email summarizing the event records.
+
+### 5. Test and troubleshoot
+
+Use a representative S3 `ObjectCreated:Put` test event, then check **CloudWatch Logs** for the event details and SES message ID. A Lambda response alone does not prove the email arrived: await the SES request, let errors surface, and inspect the logs. Common causes of failure include an unverified SES address, sandbox restrictions, or missing `ses:SendEmail` permission.
+
+### 6. Connect S3 to Lambda
+
+Configure an S3 notification for upload events, such as `ObjectCreated:Put`, and select the Lambda function. Upload a real file to confirm the notification invokes Lambda and the email is delivered.
+
+## End-to-end S3 → Lambda → SES workflow
+
+The video demonstrates a serverless flow: an S3 upload triggers Lambda, which reads details from the event and sends an email through SES. CloudWatch logs help verify that each step worked.
+
+### 1. Prepare SES and Lambda permissions
+
+- Verify the SES sender address in the same AWS Region used by the Lambda function.
+- If SES is still in its sandbox, verify the recipient address too.
+- Give the Lambda execution role CloudWatch logging permissions and permission to call `ses:SendEmail`. Use least privilege rather than broad SES access.
+
+### 2. Configure Lambda
+
+Set environment variables on the function:
+
+```text
+SES_FROM=verified-sender@example.com
+SES_TO=verified-recipient@example.com
+```
+
+Example Node.js handler using AWS SDK for JavaScript v3:
+
+```javascript
+const { SESClient, SendEmailCommand } = require("@aws-sdk/client-ses");
+
+const ses = new SESClient({
+  region: process.env.AWS_REGION || "us-west-2"
+});
+
+exports.handler = async (event) => {
+  console.log("Received S3 event:", JSON.stringify(event, null, 2));
+
+  const messages = (event.Records ?? []).map((record) => {
+    const bucket = record.s3.bucket.name;
+    const key = decodeURIComponent(record.s3.object.key.replace(/\+/g, " "));
+    const operation = record.eventName;
+
+    return `Operation: ${operation}\nBucket: ${bucket}\nObject: ${key}`;
+  });
+
+  if (messages.length === 0) {
+    throw new Error("No S3 records found");
+  }
+
+  const result = await ses.send(new SendEmailCommand({
+    Source: process.env.SES_FROM,
+    Destination: { ToAddresses: [process.env.SES_TO] },
+    Message: {
+      Subject: { Data: "S3 bucket event" },
+      Body: { Text: { Data: messages.join("\n\n") } }
+    }
+  }));
+
+  console.log("Email sent; SES message ID:", result.MessageId);
+  return { notified: true, messageId: result.MessageId };
+};
+```
+
+Include `@aws-sdk/client-ses` in the deployment package if it isn’t available in the function’s runtime. Awaiting the SES request lets failures surface in the Lambda logs instead of returning success before the email attempt finishes.
+
+### 3. Connect the S3 bucket to Lambda
+
+In the S3 bucket’s event notification settings, create a notification for object creation—for example, `ObjectCreated:Put`—and select the Lambda function. The console can configure the permission allowing S3 to invoke it.
+
+Avoid writing processed output into the same triggering bucket/prefix; otherwise, the new upload could invoke the function again.
+
+### 4. Upload and verify
+
+Upload a file, such as `Stackoverflow-unavailable.png`. Then verify:
+
+- **Lambda monitoring:** the function was invoked.
+- **CloudWatch Logs:** the event includes the bucket, object key, and operation, and SES reports a message ID.
+- **Email inbox:** the notification arrived.
+
+The event’s object key may be URL-encoded, which is why the handler decodes it.
+
+### 5. Extend the workflow if needed
+
+The trigger can stay the same while the Lambda’s work changes. For example, the function could read a text file from S3 with `s3:GetObject`, extract PDF text using a packaged library, and store or index the result. Those additions require the corresponding IAM permissions and dependencies in the deployment package.
+
+### 6. Clean up resources
+
+To avoid leaving resources behind:
+
+1. Remove the S3 event notification.
+2. Empty the bucket, then delete it.
+3. Delete the Lambda function.
+4. Delete the CloudWatch log group if its logs are no longer needed.
+5. Remove SES identities created only for the exercise.
+6. Delete the IAM role only if it is not used by another function.
+
+### Documentation
+
+- [Configure S3 event notifications](https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html)
+- [Using Lambda with Amazon S3](https://docs.aws.amazon.com/lambda/latest/dg/with-s3.html)
+- [Send email with Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email.html)
+- [View Lambda logs in CloudWatch](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html)
+
+
+## Lambda features walkthrough, step by step
+
+### 1. Choose a deployment package: ZIP or container image
+
+The demo introduces Lambda container images for functions with complex dependencies or CI/CD workflows that already build images. The image is stored in **Amazon ECR** and must include Lambda’s Runtime Interface Client (RIC)—AWS Lambda base images include it.
+
+Example Dockerfile for a Python function:
+
+```dockerfile
+FROM public.ecr.aws/lambda/python:3.12
+COPY app.py ${LAMBDA_TASK_ROOT}
+CMD ["app.handler"]
+```
+
+Build and push the image to ECR, then select that image when creating the Lambda function.
+
+### 2. Create a function and assign its execution role
+
+The walkthrough creates a simple Python function named `loggerfn`. Its **execution role** determines which AWS services the function can access. Use the basic Lambda logging permissions, then add only the specific permissions the function needs; broad policies such as `CloudWatchFullAccess` are generally unnecessary.
+
+```python
+import json
+import logging
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+def handler(event, context):
+    logger.info("Event: %s", json.dumps(event))
+    return {"ok": True}
+```
+
+### 3. Configure code integrity and private networking
+
+- **Code signing:** Configure Lambda code signing to require ZIP packages signed by an approved signing profile. This helps prevent deployment of unapproved or unsigned packages.
+- **VPC access:** Attach the function to the VPC subnets and security groups needed to reach private resources such as a database. Select subnets across at least two Availability Zones for resilience. Lambda uses managed network interfaces to connect.
+
+### 4. Configure, test, and observe the function
+
+Use the console to edit and deploy the function, then create a test event containing JSON and run it. Review invocation counts, duration, errors, and logs in CloudWatch. For distributed request tracing, enable **AWS X-Ray** and instrument the function and connected services as appropriate.
+
+Environment variables keep configuration out of code:
+
+```python
+import os
+
+TABLE_NAME = os.environ["TABLE_NAME"]
+```
+
+Configure `TABLE_NAME` in the function’s environment variables.
+
+### 5. Route asynchronous successes and failures
+
+For asynchronous invocations—such as S3-triggered functions—configure **destinations** to send successful or failed invocation records to supported targets such as SNS, SQS, Lambda, or EventBridge. Also configure retry behavior, maximum event age, and a dead-letter queue where appropriate. These controls help surface failures that the original event source may not report directly.
+
+### 6. Connect streaming and other AWS services
+
+Lambda can process records from **Kinesis** and **DynamoDB Streams** through event source mappings. Configure the stream, mapping, batch behavior, and failure handling, and grant the execution role the required stream permissions.
+
+### 7. Set concurrency and protect downstream systems
+
+Review the account’s concurrency quota, which varies by account and Region, and set **reserved concurrency** when you need to cap a function’s use of capacity or protect a downstream service. Reserved concurrency does **not** itself prevent cold starts; **provisioned concurrency** is the feature used to keep execution environments initialized.
+
+For database-backed functions, **Amazon RDS Proxy** can help manage database connections. **Amazon EFS** can provide shared persistent file storage when needed.
+
+### 8. Orchestrate multi-step workflows
+
+For workflows involving multiple functions, branching, retries, or longer-running processes, use **AWS Step Functions** to coordinate Lambda with other services instead of placing the entire workflow in one function.
+
+### AWS documentation
+
+- [Lambda container images](https://docs.aws.amazon.com/lambda/latest/dg/images-create.html)
+- [Lambda execution roles](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html)
+- [Lambda code signing](https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html)
+- [Lambda VPC configuration](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html)
+- [Asynchronous invocation and destinations](https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html)
+- [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
+- [Lambda with Step Functions](https://docs.aws.amazon.com/lambda/latest/dg/with-step-functions.html)
+
+---
+
+# Cognitive Services
+
+---
+
+## Introduction
+
+1. **Identify the service needed.** AWS offers managed cognitive services for tasks such as image recognition (**Rekognition**), text and sentiment analysis (**Comprehend**), speech (**Polly**), and document text extraction (**Textract**).
+2. **Keep your application where it is.** A program on a laptop, VM, or on-premises system can call these AWS APIs over the internet; AWS manages the service infrastructure.
+3. **Choose an SDK-supported language.** The example uses Python, though other languages such as Java and Node.js can also call the services.
+4. **Authorize access with IAM.** Create an identity with programmatic access and grant only the permissions needed for the services you’ll use. The video uses broad admin permissions for convenience but cautions against that for real deployments.
+5. **Configure credentials locally.** Save the access key ID and secret access key securely, then run:
+   ```bash
+   aws configure
+   ```
+   Enter the credentials, default Region, and output format when prompted.
+6. **Protect and clean up credentials.** Never publish access keys or commit them to source control. Delete temporary credentials when finished—but note that deleting their IAM user makes those credentials unusable. For ongoing access, use a managed, least-privilege identity instead.
+
+The key idea is that you can add cloud-based cognitive capabilities to an existing application without building or operating those capabilities yourself.
+
+## Rekognition workflow, step by step
+
+1. **Prepare access and dependencies.** Configure AWS credentials and a default Region, install Boto3, and ensure the IAM identity has permission to use Rekognition.
+   ```bash
+   aws configure
+   pip install boto3
+   ```
+
+2. **Load an image.** Read it as bytes, or reference an image already stored in S3.
+
+3. **Call the relevant Rekognition APIs.**
+   ```python
+   import boto3
+
+   rekognition = boto3.client("rekognition", region_name="us-west-2")
+
+   with open("sample.jpg", "rb") as f:
+       image = {"Bytes": f.read()}
+
+   text_result = rekognition.detect_text(Image=image)
+   label_result = rekognition.detect_labels(Image=image, MaxLabels=20)
+   face_result = rekognition.detect_faces(
+       Image=image,
+       Attributes=["DEFAULT"]
+   )
+
+   print("Text:", [x["DetectedText"] for x in text_result["TextDetections"]])
+   print("Labels:", [x["Name"] for x in label_result["Labels"]])
+   print("Faces found:", len(face_result["FaceDetails"]))
+   ```
+
+   For an S3 image, pass `Image={"S3Object": {"Bucket": "YOUR_BUCKET", "Name": "YOUR_KEY"}}` instead.
+
+4. **Inspect the structured results.** Rekognition returns dictionaries containing detected text, labels, faces, and related metadata. Applications can use these results for classification or other downstream actions.
+
+5. **Evaluate accuracy and choose the right service.** Results vary with image quality, distance, and font clarity. Rekognition can detect text in images, but for extensive scanned-document OCR, use **Amazon Textract**. Face detection identifies faces and attributes; it does not, by itself, identify a person.
+
+## Amazon Comprehend workflow, step by step
+
+1. **Prepare AWS access and Boto3.** Configure credentials through an IAM role or your AWS credentials setup, and grant the identity permission to call the Comprehend APIs used below.
+
+   ```bash
+   pip install boto3
+   aws configure
+   ```
+
+2. **Create a Comprehend client and identify the dominant language.** Comprehend’s text-analysis operations generally need a language code, so detect it first.
+
+3. **Analyze the text.** The example calls Comprehend to extract entities and key phrases, classify sentiment, and identify syntax tokens.
+
+   ```python
+   import boto3
+   import json
+
+   client = boto3.client("comprehend", region_name="us-west-2")
+
+   text = "I am proud of ISRO's Chandrayaan-2 mission!"
+
+   language_result = client.detect_dominant_language(Text=text)
+   language_code = language_result["Languages"][0]["LanguageCode"]
+
+   results = {
+       "language": language_result,
+       "entities": client.detect_entities(Text=text, LanguageCode=language_code),
+       "key_phrases": client.detect_key_phrases(Text=text, LanguageCode=language_code),
+       "sentiment": client.detect_sentiment(Text=text, LanguageCode=language_code),
+       "syntax": client.detect_syntax(Text=text, LanguageCode=language_code),
+   }
+
+   print(json.dumps(results, indent=2))
+   ```
+
+   Check the current supported-language list: not every operation supports every language. For multilingual text, dominant-language detection selects the strongest match; mixed-language input may need to be split before analysis.
+
+4. **Interpret the structured results.**
+   - **Entities:** names and their categories, such as a person or organization.
+   - **Key phrases:** important phrases in the text.
+   - **Sentiment:** positive, negative, neutral, or mixed, with confidence scores.
+   - **Syntax:** tokens with parts of speech and punctuation.
+
+5. **Use results in an application.** A chatbot, for example, could use sentiment and key phrases to route a customer message, answer common requests, or escalate difficult cases to a human representative.
+
+### Documentation
+
+- [Boto3 Comprehend client reference](https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/comprehend.html)
+- [Amazon Comprehend API reference](https://docs.aws.amazon.com/comprehend/latest/APIReference/)
+- [Supported languages](https://docs.aws.amazon.com/comprehend/latest/dg/supported-languages.html)
+
+Check the API documentation for current input-size limits and language support before processing production workloads.
+
+
+## Amazon Polly text-to-speech workflow
+
+1. **Prepare AWS access and audio tools.** Configure AWS credentials and grant the IAM identity `polly:SynthesizeSpeech` permission. Install Boto3 and Pydub; MP3 playback through Pydub generally also requires FFmpeg.
+
+   ```bash
+   pip install boto3 pydub
+   ```
+
+2. **Choose text, voice, format, and Region.** Punctuation affects how speech sounds. Select a voice that suits your audience; voice availability and supported engines can vary.
+
+3. **Synthesize and play the audio.** Polly returns audio bytes through `AudioStream`, which the example reads and plays with Pydub:
+
+   ```python
+   import io
+   import boto3
+   from pydub import AudioSegment
+   from pydub.playback import play
+
+   polly = boto3.client("polly", region_name="us-west-2")
+
+   text = "Hi there! How can AWS be of service to you?"
+
+   for voice_id in ["Amy", "Aditi", "Brian"]:
+       response = polly.synthesize_speech(
+           Text=text,
+           VoiceId=voice_id,
+           OutputFormat="mp3"
+       )
+
+       audio_bytes = response["AudioStream"].read()
+       audio = AudioSegment.from_file(io.BytesIO(audio_bytes), format="mp3")
+
+       print(f"Playing voice: {voice_id}")
+       play(audio)
+   ```
+
+4. **Adjust the delivery.** Try different supported `VoiceId` values and listen to compare accents and tone. For more control over pauses or emphasis, Polly also supports SSML; set `TextType="ssml"` and wrap the text in `<speak>...</speak>`.
+
+5. **Check the generated result.** You can also save a clip instead of playing it immediately:
+
+   ```python
+   audio.export("speech.mp3", format="mp3")
+   ```
+
+### Documentation
+
+- [Boto3 Polly `synthesize_speech`](https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/polly/client/synthesize_speech.html)
+- [Polly voice list](https://docs.aws.amazon.com/polly/latest/dg/voicelist.html)
+- [Using SSML with Polly](https://docs.aws.amazon.com/polly/latest/dg/ssml.html)
+
+Check current Polly pricing and voice availability in your Region before building around a particular voice.
+
+
+---
+
+# Containers 
+
+---
+
+## Introdution
+
+The section introduces containers by tracing how application deployment evolves as a business grows.
+
+1. **Start with physical servers, then move to cloud VMs.** Cloud virtual machines reduce the need to manage physical hardware and make it easier to scale.
+2. **Recognize the dependency problem.** Modern applications rely on runtimes, libraries, databases, servers, permissions, and configuration—not just an executable file—so they may not work the same way on another machine.
+3. **Use virtual machines for isolation.** A hypervisor runs separate guest operating systems, but making an environment portable often means capturing the whole system in a VM image, which can be large.
+4. **Adopt immutable infrastructure.** Instead of modifying deployed machines repeatedly, build a new image and replace the old one to make deployments more consistent.
+5. **Use containers for a leaner package.** Docker containers package an application and its dependencies but share the host operating system’s kernel. They provide process-level isolation and can be much smaller than full VM images.
+
+The central idea is that containers make applications and their dependencies easier to package and deploy consistently, with less duplicated operating-system overhead than virtual machines.
+
+## What are Containers?
+The video explains how containers package applications with their dependencies, making deployment more consistent and scaling faster.
+
+- **What a container includes:** The application, libraries, files, tools, and configuration it needs. It runs through the Docker engine and shares the host OS kernel, avoiding the weight of a separate guest OS.
+- **Why this helps:** Packaging reduces environment-related failures and speeds deployment. That can save money both through more efficient infrastructure use and by reducing time spent troubleshooting mismatched environments.
+- **How containers support elasticity:** Demand can spike and fall quickly. Smaller images—illustrated as shrinking from roughly 1 GB to around 150 MB—can reduce provisioning time, helping capacity match demand sooner and limiting both slowdowns and excess capacity costs.
+- **How images are reused:** Docker images are built in layers, which can be shared or extended. Docker Hub provides a way to distribute and pull images, supporting consistent deployments across teams and regions.
+
+Overall, containers help make applications portable and deployments faster, which can improve reliability, responsiveness, and cost efficiency.
+
+## Containers - Examples
+The content explains how container orchestration becomes necessary as an e-commerce application grows:
+
+- **From VMs to containers:** Large VM images can slow deployment and scaling. Docker images package an application and its dependencies; running an image creates a container. The video compares images to classes and running containers to objects.
+- **Scaling creates operational complexity:** As the application expands to thousands of containers across regions, data centers, and multiple cloud providers, teams must manage placement, scaling, failures, and restarts.
+- **Kubernetes provides orchestration:** Kubernetes—also called K8s—automates container deployment, scaling, and lifecycle management.
+- **Pods are a key unit:** A pod groups one or more containers that share networking and storage, and gives Kubernetes a unit to manage using specified rules.
+
+The main takeaway is that containers simplify packaging and deployment, while Kubernetes automates coordination when container environments grow large and distributed.
+
+## Docker Ecosystem
+
+The video traces how a Docker image becomes a running, scalable application and explains the role of registries, resource controls, and orchestration.
+
+- **Run containers from images:** A Docker client sends instructions to the Docker daemon on a host. If the image isn’t stored locally, Docker pulls it from a registry such as public Docker Hub or a private registry.
+- **Control resource use:** Containers can consume host CPU and memory, so limits and security measures are important. The video notes protections such as WAF and AWS Shield for relevant web and network threats.
+- **Use orchestration:** Kubernetes applies deployment and resource rules to groups of containers called **pods**. AWS ECS uses **tasks** as a similar management unit.
+- **Decouple application components:** Rather than putting many tightly connected components into one pod or task, services can communicate through APIs, databases, SQS, or SNS, and use managed services such as ElastiCache for caching.
+- **Scale horizontally:** A load balancer distributes traffic across additional tasks or pods as demand changes. ECS can manage task definitions and scaling rules.
+- **Start quickly:** Hosts can cache images locally, avoiding repeated downloads and helping containers start faster.
+
+The central idea is that Docker packages applications, while orchestration systems manage where containers run, how they scale, and how resources are controlled.
+
+## Docker hands-on: install, run, inspect, and clean up
+
+### 1. Connect to the Ubuntu host and install Docker
+
+From your local machine:
+
+```bash
+ssh -i your.pem ubuntu@PUBLIC_IP
+```
+
+On the EC2 instance:
+
+```bash
+sudo apt update
+sudo apt install -y docker.io
+sudo systemctl enable --now docker
+docker version
+```
+
+`docker version` shows the client and daemon versions. If you see a permission error, Docker access is restricted by the host’s permissions.
+
+### 2. Allow your user to run Docker
+
+```bash
+sudo usermod -aG docker ubuntu
+```
+
+Log out and back in, or refresh the current shell:
+
+```bash
+newgrp docker
+```
+
+Then test:
+
+```bash
+docker version
+```
+
+**Security note:** Membership in the `docker` group effectively grants root-level control of the host. Only add trusted users.
+
+### 3. Check the starting state and run a small test image
+
+```bash
+docker image ls
+docker ps -a
+docker run --rm busybox:latest /bin/echo "Hello docker"
+```
+
+Docker downloads `busybox` from a registry if it isn’t already local. `--rm` removes the container after it exits; the image remains available locally.
+
+### 4. Try an image that leaves a container behind
+
+The video uses `docker/whalesay` as a demonstration:
+
+```bash
+docker run --name whalesay-demo docker/whalesay cowsay "Hello Docker"
+docker ps -a
+```
+
+Without `--rm`, the stopped container remains listed. Remove it with:
+
+```bash
+docker rm whalesay-demo
+```
+
+Prefer trusted, maintained images for real workloads; review third-party images for security and compliance.
+
+### 5. Understand container files and persistent storage
+
+Container filesystems are temporary. For a simple demonstration:
+
+```bash
+docker run --rm -it busybox sh
+```
+
+Inside the container:
+
+```sh
+echo "temporary" > /tmp/example.txt
+exit
+```
+
+That file is gone when the container is removed. To keep data on the host, use a bind mount:
+
+```bash
+mkdir -p "$PWD/data"
+
+docker run --rm -v "$PWD/data:/data" busybox \
+  sh -c 'echo "persistent" > /data/example.txt'
+
+cat "$PWD/data/example.txt"
+```
+
+Docker stores image layers in its managed storage area (often `/var/lib/docker`). **Don’t modify those files manually.**
+
+### 6. Run a container in the background and enter it
+
+A long-running process keeps a container alive. The video demonstrates this with a CentOS image; for a current exercise, use a maintained compatible image, such as Rocky Linux:
+
+```bash
+docker run -d --name os-demo rockylinux:9 tail -f /dev/null
+docker ps
+docker exec -it os-demo bash
+```
+
+Inside the container, you can inspect processes with `ps`; from the host, use:
+
+```bash
+docker top os-demo
+```
+
+`tail -f /dev/null` remains as the container’s main process (PID 1). Exit the shell with `exit`.
+
+### 7. Clean up in the right order
+
+Stop and remove containers before removing their images:
+
+```bash
+docker stop os-demo
+docker rm os-demo
+docker image rm rockylinux:9
+```
+
+Remove unused containers and images cautiously; commands such as `docker system prune -a` can delete more than intended.
+
+### Documentation
+
+- [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+- [Run a container](https://docs.docker.com/engine/containers/run/)
+- [Bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
+- [Docker image commands](https://docs.docker.com/reference/cli/docker/image/)
+
+
+## Docker container compatibility
+
+Containers share the kernel of the operating system provided by the Docker engine. They package the application and its user-space dependencies, **not a separate kernel**—which is why they’re lighter than virtual machines, but still depend on kernel compatibility.
+
+### Check the Docker engine’s container OS
+
+```bash
+docker info --format '{{.OSType}}'
+```
+
+This reports the OS type of the Docker engine, typically `linux` or `windows`.
+
+### Run a Linux container
+
+```bash
+docker run --rm alpine uname -s
+```
+
+On a Linux host, this prints `Linux`. On macOS or Windows with Docker Desktop in **Linux-container mode**, it also runs against a Linux kernel supplied by Docker Desktop’s Linux virtual machine.
+
+A Linux image commonly starts from a Linux base image:
+
+```dockerfile
+FROM alpine:3.21
+COPY app /app
+CMD ["/app"]
+```
+
+### Windows container compatibility
+
+Windows containers require a compatible Windows kernel and host. They don’t run directly on a Linux host; on Windows, Docker Desktop must be configured for Windows containers.
+
+For example, a Windows-based image might start with:
+
+```dockerfile
+FROM mcr.microsoft.com/windows/nanoserver:ltsc2022
+```
+
+Windows container images also have host-version compatibility requirements, so check Microsoft’s compatibility guidance before choosing a base image.
+
+### Key takeaway
+
+- **Linux host → Linux containers**
+- **Windows host → Windows containers, or Linux containers through a Linux VM**
+- **macOS → Linux containers through a Linux VM**
+- Selecting an image architecture (such as `amd64` versus `arm64`) is a separate compatibility consideration from selecting the OS kernel.
+
+### Documentation
+
+- [Docker Desktop overview](https://docs.docker.com/desktop/)
+- [Docker multi-platform builds](https://docs.docker.com/build/building/multi-platform/)
+- [Windows container version compatibility](https://learn.microsoft.com/en-us/virtualization/windowscontainers/deploy-containers/version-compatibility)
+- [Run a Windows container](https://learn.microsoft.com/en-us/virtualization/windowscontainers/quick-start/run-your-first-container)
+
+
+## Elasticity and Containers
+
+- **Fixed capacity creates trade-offs:** Too many servers waste resources; too few can leave demand beyond available capacity, causing timeouts or errors.
+- **Elasticity adjusts capacity with demand:** Scaling out and in can reduce both waste and outage risk, but only if new capacity becomes available quickly enough.
+- **Provisioning time matters:** Scale-out takes time for infrastructure to start and for the application to initialize its dependencies. Teams can reduce the application startup portion by improving initialization.
+- **Deployment speed and consistency matter too:** Teams need repeatable setup and quick start/stop cycles across environments.
+- **Containers address these needs:** They bundle an application with its dependencies and configuration, reducing environment mismatches and helping applications start and scale more predictably.
+
+The central point is that elasticity works best when applications are packaged and ready to run quickly—one of the problems Docker containers are designed to help solve.
+
+## Virtual Machines vs. Containers
+
+- **Virtual machines (VMs)** package an entire guest operating system, application, and dependencies. Running similar apps in multiple VMs duplicates much of that stack, using more disk and requiring repeated updates. Changing existing VMs can also make environments less predictable.
+- **Containers** package applications and dependencies into **layered images** that share common components, such as base utilities and runtimes. A change to an application can update its top layer without rebuilding every shared layer.
+- **Docker terms:** An image is like a class; a container is a running instance of that image. One image can create multiple containers.
+- **Example from the video:** Two VM images use 265 MB total when their base is duplicated; layered container images use 165 MB by sharing a 100 MB base layer.
+- **Practical benefit:** Dockerfiles can automate image creation, and existing base images are available from Docker Hub.
+
+The main trade-off highlighted is that VMs duplicate full operating systems, while containers reuse layers and the host kernel to make packaging more efficient.
+
+## Deploying Java Web App and MySQL Containers
+
+### 1. Prepare the EC2 host
+
+Install Docker and allow your user to run it. In the EC2 security group, allow SSH and allow **TCP 8080 only from your IP** for Tomcat testing.
+
+```bash
+sudo apt update
+sudo apt install -y docker.io
+sudo usermod -aG docker ubuntu
+```
+
+Log out and back in for the group change to take effect. Check Docker:
+
+```bash
+docker version
+```
+
+### 2. Pull and run Tomcat
+
+The video uses `tomcat:jre8`; that’s an older tag, so check the image publisher and choose a currently supported tag for real projects.
+
+```bash
+docker pull tomcat:jre8
+docker run -d --name tomcat -p 8080:8080 tomcat:jre8
+docker ps
+```
+
+Visit `http://EC2-PUBLIC-IP:8080` to check that Tomcat responds. `-p 8080:8080` maps host port 8080 to the container’s port 8080.
+
+### 3. Stop, start, and run multiple containers
+
+Use Docker’s lifecycle commands rather than killing the container process:
+
+```bash
+docker stop tomcat
+docker start tomcat
+```
+
+To run another Tomcat container on the same host, use a different host port:
+
+```bash
+docker run -d --name tomcat2 -p 8081:8080 tomcat:jre8
+```
+
+It will be reachable on host port 8081. The container still listens on port 8080 internally.
+
+### 4. Copy a WAR into Tomcat using a volume
+
+Put the WAR on the EC2 host, then mount its directory into the container:
+
+```bash
+mkdir -p /opt/app
+# Copy your application.war into /opt/app/
+chmod 755 /opt/app
+docker run -d --name tomcat-app -p 8082:8080 \
+  -v /opt/app:/mnt/app:ro tomcat:jre8
+docker exec tomcat-app cp /mnt/app/application.war \
+  /usr/local/tomcat/webapps/
+```
+
+Tomcat deploys WAR files placed in `webapps`. The `:ro` mount makes the host directory read-only inside the container. A container’s writable filesystem is not durable storage; use volumes for data that must persist.
+
+### 5. Save a customized container as an image
+
+The video uses `docker commit` after manually adding the WAR:
+
+```bash
+docker stop tomcat-app
+docker commit tomcat-app mytomcat:demo
+docker run -d --name mytomcat -p 8083:8080 mytomcat:demo
+```
+
+This demonstrates portability, but for repeatable builds, prefer a Dockerfile:
+
+```dockerfile
+FROM tomcat:<supported-tag>
+COPY application.war /usr/local/tomcat/webapps/
+```
+
+```bash
+docker build -t mytomcat:demo .
+```
+
+### 6. Find, export, and import images
+
+Search Docker Hub and verify images before using them:
+
+```bash
+docker search mysql
+docker save -o mytomcat.tar mytomcat:demo
+docker load -i mytomcat.tar
+```
+
+`docker save` exports an image for transfer; `docker load` imports it on another Docker host.
+
+### 7. Run and monitor MySQL
+
+The video demonstrates initializing MySQL with an environment variable:
+
+```bash
+docker run -d --name mysql-demo \
+  -e MYSQL_ROOT_PASSWORD='ChangeThisForTesting' \
+  mysql:8.4
+```
+
+Connect to MySQL inside the container:
+
+```bash
+docker exec -it mysql-demo mysql -uroot -p
+```
+
+Use a secure secret-management approach for real deployments; command-line environment values are not a production secrets solution. Add a volume if database files must persist beyond the container’s lifetime.
+
+### 8. Limit resources and clean up
+
+Limit a container’s memory and inspect resource usage:
+
+```bash
+docker run -d --name limited-app -m 512m tomcat:jre8
+docker stats
+```
+
+Inspect and remove stopped containers and unused images carefully:
+
+```bash
+docker ps -aq
+docker images -q
+docker container prune
+docker image prune -a
+```
+
+Prune commands delete unused resources, so review what will be removed before confirming.
+
+### Documentation
+
+- [Docker run command](https://docs.docker.com/reference/cli/docker/container/run/)
+- [Publish container ports](https://docs.docker.com/engine/network/port-publishing/)
+- [Bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
+- [Build images with Dockerfiles](https://docs.docker.com/build/concepts/dockerfile/)
+- [Save and load images](https://docs.docker.com/reference/cli/docker/image/)
+- [Resource constraints](https://docs.docker.com/engine/containers/resource_constraints/)
+- [Docker cleanup](https://docs.docker.com/engine/manage-resources/pruning/)
+
+
+## AWS ECS
+
+## AWS ECS demo, step by step
+
+The demo’s goal is to run a Docker image as a resilient service, then let ECS manage task placement and scaling. **Fargate** runs tasks without you managing EC2 instances; with the **EC2 launch type**, you manage the cluster’s EC2 capacity.
+
+### 1. Build an image that can serve traffic
+
+For a load-balanced web service, the container must keep running and listen on port `8080`. A one-off image such as Docker’s `hello-world` exits after it runs, so it isn’t suitable as a long-running web service.
+
+Example Dockerfile:
+
+```dockerfile
+FROM tomcat:9-jdk17-temurin
+COPY application.war /usr/local/tomcat/webapps/ROOT.war
+EXPOSE 8080
+```
+
+Choose a currently supported base-image tag for your application.
+
+### 2. Push the image to Amazon ECR
+
+Create a repository, then authenticate Docker, tag the image, and push it. Replace the placeholders with your account, Region, and image name.
+
+```bash
+aws ecr create-repository --repository-name web-demo --region REGION
+
+aws ecr get-login-password --region REGION |
+  docker login --username AWS --password-stdin ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com
+
+docker build -t web-demo .
+docker tag web-demo:latest ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/web-demo:latest
+docker push ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/web-demo:latest
+```
+
+ECR is the private registry ECS can pull the image from.
+
+### 3. Define the task
+
+An ECS **task definition** describes how to run the container: its image, CPU/memory, port, and IAM execution role. Example Fargate task definition:
+
+```json
+{
+  "family": "web-demo",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "web",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/web-demo:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Register it from a file named `task-definition.json`:
+
+```bash
+aws ecs register-task-definition --cli-input-json file://task-definition.json
+```
+
+The execution role needs permissions to pull from ECR and, if configured, write logs to CloudWatch.
+
+### 4. Create an ECS cluster and service
+
+In the ECS console, create a cluster and a service from the task definition. Choose **Fargate** for the managed, serverless option, or EC2 if you need to manage the host fleet.
+
+For a public web service, configure an Application Load Balancer and a target group. Fargate services use `awsvpc` networking, so the target group should use **IP targets**. Configure security groups to allow only the required traffic.
+
+The ECS service maintains the desired number of running tasks and replaces tasks that stop unexpectedly.
+
+### 5. Configure scaling
+
+Set minimum and maximum task counts, then use ECS service auto scaling to adjust the desired count based on a metric such as average CPU utilization. The video uses example thresholds of adding capacity above 80% CPU and reducing it below 30%; treat these as illustrative values and tune them for your application.
+
+ECS tasks are not necessarily mapped one-to-one to EC2 instances—placement depends on capacity and scheduling. Fargate removes the need to manage those instances.
+
+### 6. Release updates
+
+Build and push a new image, preferably with a versioned tag. Update the task definition to reference it, then deploy the new task-definition revision through the ECS service. This can also be automated with CodePipeline and CodeBuild.
+
+### 7. Automate infrastructure setup
+
+The demo notes that cluster, task, service, and scaling configuration can be created through the console, AWS CLI, or infrastructure-as-code tools such as CloudFormation.
+
+### Documentation
+
+- [Getting started with Amazon ECS on Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/getting-started-fargate.html)
+- [Push a Docker image to Amazon ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html)
+- [ECS task definitions](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html)
+- [ECS service load balancing](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-load-balancing.html)
+- [ECS service auto scaling](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html)
+
+---
+
+# AWS CloudTrail
+
+---
+
+The video presents AWS CloudTrail as an audit service for tracking activity in an AWS account and investigating security incidents.
+
+- **What it records:** CloudTrail captures API activity from the AWS Console, CLI, and SDKs. Event details can include timestamps, user or role, access-key identity, source IP, user agent, and MFA status.
+- **Why it matters:** A leaked-credentials incident in the video led to unauthorized EC2 launches across multiple Regions and a very large bill. CloudTrail helps investigators establish what actions occurred, when, and through which identity and access path.
+- **History versus a trail:** CloudTrail Event history provides recent management-event history. To retain and deliver logs, configure a trail—such as a multi-Region trail—that stores events in S3.
+- **Configure coverage:** Choose read/write management events and, when needed, data events for specific resources such as S3 objects or Lambda functions. Data-event coverage may incur additional charges.
+- **Automate follow-up:** S3 delivery can be combined with notifications or event triggers to analyze logs and respond to suspicious patterns, such as repeated activity from an unexpected IP.
+
+The video quotes example event-pricing rates, but AWS pricing can change; check the current CloudTrail pricing page before estimating costs. Most importantly, never publish access keys or private keys, and use CloudTrail logs as part of an incident-response process.
+
+
+---
+
+# AWS Storage Gateway
+
+---
+
+The video explains how AWS Storage Gateway connects on-premises environments with AWS storage, supporting hybrid cloud adoption without requiring organizations to move everything at once.
+
+- **Why use it:** Organizations may need to keep applications on-premises while moving data to AWS for backup, archiving, or cost-effective storage expansion.
+- **How it works:** An on-premises virtual appliance connects to AWS and presents familiar storage interfaces to local applications.
+- **Gateway types:**
+  - **File Gateway:** Lets applications use file protocols such as NFS while storing files as objects in Amazon S3.
+  - **Volume Gateway:** Provides iSCSI block-storage volumes. *Cached* volumes keep frequently accessed data locally while storing primary data in AWS; *stored* volumes keep primary data on-premises and send snapshots to AWS.
+  - **Tape Gateway:** Replaces physical tape libraries with virtual tapes stored in AWS archival storage.
+- **Bulk migration:** For very large transfers, AWS Snowball Edge provides a shipped device for offline data transfer into S3. For extremely large migrations, the video introduces Snowmobile, a truck-based data-transfer service.
+
+The main takeaway is that Storage Gateway helps bridge on-premises storage and AWS, while Snow devices address migrations too large or impractical to move over a network.
+
+
 
 ---
 
@@ -1176,3 +2203,196 @@ This pattern keeps routine source and build work automated while requiring an au
    CodeDeploy deploys the revision. Check its status and the application to confirm the version 3 update.
 
 **Takeaway:** The build image and `buildspec.yml` runtime must be compatible. CodePipeline surfaces the mismatch before deployment, so a build failure can be fixed without disrupting the live application.
+
+---
+
+# AWS CloudFormation
+
+---
+
+AWS CloudFormation is a way to define and manage infrastructure using reusable text templates instead of configuring resources individually in the console.
+
+- **Infrastructure as code:** A template describes the resources and settings for an environment. Reusing it helps create consistent dev, test, and production environments while reducing manual errors.
+- **CloudFormation and stacks:** CloudFormation reads a template and provisions its resources as a **stack**. The stack groups those resources, making it easier to manage them together or clean them up by deleting the stack.
+- **Pricing:** CloudFormation itself has no additional charge; you pay for the AWS resources the template creates.
+- **Template sections:** The video introduces `Description`, `Resources`, `Parameters`, and `Outputs`, as well as the standard template format version.
+- **Parameters and outputs:** Parameters let users supply values at stack creation instead of hardcoding them. Outputs return values generated during creation, such as an instance ID.
+- **`Ref` function:** `Ref` retrieves a parameter’s supplied value or a resource’s primary identifier using its logical name.
+- **Creating a stack:** Provide the template to CloudFormation by uploading it locally or storing it in S3, then use it to create the stack.
+
+## AWS CloudFormation Demo
+
+## CloudFormation demo, step by step
+
+The video builds from a reusable EC2 template to a two-tier web architecture. The examples below show the key template patterns; AMI IDs and resource details must match your Region and environment.
+
+### 1. Define inputs instead of hardcoding values
+
+Parameters let the stack creator choose values at launch. Constraints such as `AllowedValues` limit choices; AWS resource types can populate console dropdowns.
+
+```yaml
+Parameters:
+  EnvironmentType:
+    Type: String
+    Default: test
+    AllowedValues: [test, prod]
+
+  InstanceType:
+    Type: String
+    Default: t2.micro
+    AllowedValues: [t2.micro, t3.micro]
+
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet::Id
+```
+
+Parameters can also include validation such as `MinLength`, `MaxLength`, and `AllowedPattern`.
+
+### 2. Use mappings to select regional values
+
+The demo uses mappings to select an AMI by Region and instance architecture, rather than asking for or hardcoding one AMI for every deployment.
+
+```yaml
+Mappings:
+  InstanceTypeArch:
+    t2.micro:
+      Arch: HVM64
+    t3.micro:
+      Arch: HVM64
+
+  RegionArch2AMI:
+    us-west-2:
+      HVM64: ami-REPLACE_WITH_VALID_AMI_ID
+```
+
+A resource can look up the correct AMI using `AWS::Region` and the instance-type mapping:
+
+```yaml
+ImageId:
+  Fn::FindInMap:
+    - RegionArch2AMI
+    - Ref: AWS::Region
+    - Fn::FindInMap:
+        - InstanceTypeArch
+        - Ref: InstanceType
+        - Arch
+```
+
+Replace the placeholder with a valid AMI for the Region. In newer templates, an AWS-managed Systems Manager parameter can be a more maintainable way to select an AMI.
+
+### 3. Use conditions to vary resources by environment
+
+Conditions let one template create different environments. For example, create a second instance only for production:
+
+```yaml
+Conditions:
+  IsProduction: !Equals [!Ref EnvironmentType, prod]
+
+Resources:
+  WebServer1:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      ImageId: !FindInMap
+        - RegionArch2AMI
+        - !Ref AWS::Region
+        - !FindInMap [InstanceTypeArch, !Ref InstanceType, Arch]
+
+  WebServer2:
+    Type: AWS::EC2::Instance
+    Condition: IsProduction
+    Properties:
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      ImageId: !FindInMap
+        - RegionArch2AMI
+        - !Ref AWS::Region
+        - !FindInMap [InstanceTypeArch, !Ref InstanceType, Arch]
+```
+
+The video’s basic template also creates a security group. Selecting `test` results in one instance; selecting `prod` creates the second as well.
+
+### 4. Add tags and operational controls
+
+Provide stack tags when creating the stack; CloudFormation applies them to supported resources. The console also shows CloudFormation’s own traceability tags.
+
+For safer operations, the demo covers:
+
+- **IAM service role:** lets CloudFormation provision resources using permissions assigned to that role. Users need permission to pass the role.
+- **Stack policy:** can restrict updates to important resources.
+- **Rollback and timeout settings:** control what happens if stack creation or updates fail.
+- **Termination protection:** helps prevent accidental stack deletion.
+
+### 5. Validate and create the stack
+
+Use CloudFormation Designer or the CLI to validate the template:
+
+```bash
+aws cloudformation validate-template \
+  --template-body file://template.yaml \
+  --region us-west-2
+```
+
+Create a stack and supply parameter values:
+
+```bash
+aws cloudformation create-stack \
+  --stack-name web-demo \
+  --template-body file://template.yaml \
+  --parameters \
+    ParameterKey=EnvironmentType,ParameterValue=test \
+    ParameterKey=InstanceType,ParameterValue=t2.micro \
+    ParameterKey=KeyName,ParameterValue=my-keypair \
+    ParameterKey=PublicSubnet,ParameterValue=subnet-EXAMPLE \
+  --region us-west-2
+```
+
+If the template creates IAM resources, include the appropriate `--capabilities` option. Wait for creation to finish:
+
+```bash
+aws cloudformation wait stack-create-complete \
+  --stack-name web-demo \
+  --region us-west-2
+```
+
+### 6. Build the advanced web architecture
+
+The second template creates a custom VPC with:
+
+1. An **internet-facing Application Load Balancer** in two public subnets.
+2. Two **EC2 web servers** in private subnets, ideally across two Availability Zones.
+3. A **target group** that checks and tracks the web servers.
+4. An **HTTP listener** on port 80 that forwards requests to the target group.
+
+`DependsOn` can enforce creation order where references alone do not express the necessary dependency. For example, a listener references both the load balancer and target group:
+
+```yaml
+HttpListener:
+  Type: AWS::ElasticLoadBalancingV2::Listener
+  Properties:
+    LoadBalancerArn: !Ref ApplicationLoadBalancer
+    Port: 80
+    Protocol: HTTP
+    DefaultActions:
+      - Type: forward
+        TargetGroupArn: !Ref WebTargetGroup
+```
+
+### 7. Verify the deployed application
+
+After stack creation, check that the target group reports healthy targets. Open the ALB’s DNS name in a browser to confirm it forwards traffic to the web page served by the EC2 instances.
+
+### Documentation
+
+- [CloudFormation template reference](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-reference.html)
+- [Parameters](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/parameters-section-structure.html)
+- [Mappings and `Fn::FindInMap`](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/mappings-section-structure.html)
+- [Conditions](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/conditions-section-structure.html)
+- [Pseudo parameters](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/pseudo-parameter-reference.html)
+- [CloudFormation stack policies](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html)
+- [Create an Application Load Balancer](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/quickref-elasticloadbalancingv2.html)
+
